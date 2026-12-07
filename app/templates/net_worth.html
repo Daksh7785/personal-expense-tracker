@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}Net Worth Tracker – SpendWise{% endblock %}
+{% block page_heading %}Net Worth Tracker{% endblock %}
+{% block page_subheading %}Assets minus Liabilities (wallets, investments, loans &amp; card dues){% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Total Assets</small><div class="fs-3 fw-bold sw-num text-success">{{ nw.total_assets|inr }}</div><small class="sw-muted">Wallets {{ nw.wallet_assets|inr }} + Other {{ nw.manual_assets|inr }}</small></div></div>
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Total Liabilities</small><div class="fs-3 fw-bold sw-num text-danger">{{ nw.total_liabilities|inr }}</div><small class="sw-muted">Cards {{ nw.cc_liabilities|inr }} + Debts/Loans {{ (nw.manual_liabilities + nw.borrowed_loans)|inr }}</small></div></div>
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Net Worth</small><div class="fs-3 fw-bold sw-num text-primary">{{ nw.net_worth|inr }}</div><small class="sw-muted">Transfers excluded from double counting</small></div></div>
+</div>
+
+<div class="sw-card p-4 mb-4">
+  <h6 class="fw-bold mb-3">Assets vs Liabilities Breakdown</h6>
+  <div class="sw-chart-wrap" style="height: 230px;"><canvas id="nwChart"></canvas></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sw-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Other Assets (Investments, Property, etc.)</h6>
+        <button class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addAssetModal"><i class="fa-solid fa-plus me-1"></i>Add Asset</button>
+      </div>
+      {% if assets %}
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Asset</th><th>Type</th><th class="text-end">Value</th><th class="text-end"></th></tr></thead>
+        <tbody>
+          {% for a in assets %}
+          <tr>
+            <td class="fw-semibold">{{ a.name }}</td>
+            <td class="small">{{ a.asset_type }}</td>
+            <td class="text-end sw-num fw-bold text-success">{{ a.value|inr }}</td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ url_for('assets.delete_asset', aid=a.id) }}" data-delete-message="Remove asset '{{ a.name }}'?" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="small sw-muted mb-0">No manual assets added yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0">Other Liabilities</h6>
+        <button class="btn btn-sm btn-outline-danger" data-bs-toggle="modal" data-bs-target="#addLiabilityModal"><i class="fa-solid fa-plus me-1"></i>Add Liability</button>
+      </div>
+      {% if liabilities %}
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Liability</th><th>Type</th><th class="text-end">Amount</th><th class="text-end"></th></tr></thead>
+        <tbody>
+          {% for l in liabilities %}
+          <tr>
+            <td class="fw-semibold">{{ l.name }}</td>
+            <td class="small">{{ l.liability_type }}</td>
+            <td class="text-end sw-num fw-bold text-danger">{{ l.amount|inr }}</td>
+            <td class="text-end">
+              <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ url_for('assets.delete_liability', lid=l.id) }}" data-delete-message="Remove liability '{{ l.name }}'?" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="small sw-muted mb-0">No manual liabilities added yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Add Asset Modal -->
+<div class="modal fade" id="addAssetModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('assets.create_asset') }}" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Add Asset</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label small fw-semibold">Asset Name</label><input type="text" name="name" class="form-control" placeholder="e.g., Mutual Funds Portfolio" required></div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label small fw-semibold">Asset Type</label><select name="asset_type" class="form-select">{% for at in asset_types %}<option value="{{ at }}">{{ at }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Current Value</label><input type="number" step="0.01" min="0.01" name="value" class="form-control" required></div>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Valuation Date</label><input type="date" name="valuation_date" value="{{ today_iso }}" class="form-control"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Asset</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Add Liability Modal -->
+<div class="modal fade" id="addLiabilityModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('assets.create_liability') }}" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Add Liability</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label small fw-semibold">Liability Name</label><input type="text" name="name" class="form-control" placeholder="e.g., Car Loan Balance" required></div>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6"><label class="form-label small fw-semibold">Type</label><select name="liability_type" class="form-select">{% for lt in liability_types %}<option value="{{ lt }}">{{ lt }}</option>{% endfor %}</select></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Amount Owed</label><input type="number" step="0.01" min="0.01" name="amount" class="form-control" required></div>
+          </div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Due Date (optional)</label><input type="date" name="due_date" class="form-control"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-danger">Save Liability</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const c = SpendWise.chartColors();
+  new Chart(document.getElementById("nwChart"), {
+    type: "bar",
+    data: {
+      labels: ["Wallet Assets", "Manual Assets", "Card Dues", "Other Liabilities", "Borrowed Loans", "Net Worth"],
+      datasets: [{
+        label: "Amount",
+        data: [{{ nw.wallet_assets }}, {{ nw.manual_assets }}, {{ nw.cc_liabilities }}, {{ nw.manual_liabilities }}, {{ nw.borrowed_loans }}, {{ nw.net_worth }}],
+        backgroundColor: ["#10b981", "#34d399", "#ef4444", "#f97316", "#f43f5e", "#4f46e5"],
+        borderRadius: 6
+      }]
+    },
+    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid } } } }
+  });
+})();
+</script>
+{% endblock %}

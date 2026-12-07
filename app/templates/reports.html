@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Reports Center – SpendWise{% endblock %}
+{% block page_heading %}Financial Reports &amp; Exports{% endblock %}
+{% block page_subheading %}Generate professional PDF, Excel (.xlsx), and CSV reports from MySQL{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="sw-card p-4">
+      <h5 class="fw-bold mb-3"><i class="fa-solid fa-file-export text-primary me-2"></i>Generate Report</h5>
+      <form id="reportForm" method="get" action="{{ url_for('reports.download_pdf') }}">
+        <div class="row g-3 mb-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold">Report Period</label>
+            <select name="period_type" id="repPeriodType" class="form-select" onchange="toggleRepFields()">
+              <option value="monthly" selected>Monthly Report</option>
+              <option value="yearly">Yearly Report</option>
+              <option value="custom">Custom Date Range</option>
+            </select>
+          </div>
+          <div class="col-md-4" id="repMonthWrap">
+            <label class="form-label small fw-semibold">Select Month</label>
+            <input type="month" name="month" value="{{ current_month }}" class="form-control">
+          </div>
+          <div class="col-md-4 d-none" id="repYearWrap">
+            <label class="form-label small fw-semibold">Year</label>
+            <input type="number" name="year" value="{{ current_year }}" min="2000" max="2100" class="form-control">
+          </div>
+          <div class="col-md-4 d-none rep-custom">
+            <label class="form-label small fw-semibold">Start Date</label>
+            <input type="date" name="start_date" value="{{ today_iso }}" class="form-control">
+          </div>
+          <div class="col-md-4 d-none rep-custom">
+            <label class="form-label small fw-semibold">End Date</label>
+            <input type="date" name="end_date" value="{{ today_iso }}" class="form-control">
+          </div>
+        </div>
+
+        <div class="d-flex flex-wrap gap-2">
+          <button type="submit" onclick="this.form.action='{{ url_for('reports.download_pdf') }}'" class="btn btn-danger">
+            <i class="fa-solid fa-file-pdf me-1"></i> Download PDF Report
+          </button>
+          <button type="submit" onclick="this.form.action='{{ url_for('reports.download_excel') }}'" class="btn btn-success">
+            <i class="fa-solid fa-file-excel me-1"></i> Download Excel (.xlsx)
+          </button>
+          <a href="{{ url_for('transactions.export_csv') }}" class="btn btn-outline-primary">
+            <i class="fa-solid fa-file-csv me-1"></i> Export All CSV
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleRepFields() {
+  const t = document.getElementById("repPeriodType").value;
+  document.getElementById("repMonthWrap").classList.toggle("d-none", t !== "monthly");
+  document.getElementById("repYearWrap").classList.toggle("d-none", t !== "yearly");
+  document.querySelectorAll(".rep-custom").forEach((el) => el.classList.toggle("d-none", t !== "custom"));
+}
+</script>
+{% endblock %}

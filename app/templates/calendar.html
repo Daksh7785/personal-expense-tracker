@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+{% block title %}Spending Calendar – SpendWise{% endblock %}
+{% block page_heading %}Spending Calendar{% endblock %}
+{% block page_subheading %}Visual cash-flow heatmap for {{ period_label }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('calendar.index', month=prev_period) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-chevron-left"></i></a>
+<span class="fw-bold small px-2">{{ period_label }}</span>
+<a href="{{ url_for('calendar.index', month=next_period) }}" class="btn btn-outline-secondary btn-sm"><i class="fa-solid fa-chevron-right"></i></a>
+{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap gap-3 align-items-center mb-3 small">
+  <span>Spending intensity:</span>
+  <span class="badge bg-secondary-subtle text-body">No Expense</span>
+  <span class="badge bg-success-subtle text-success">Low Spend</span>
+  <span class="badge bg-warning-subtle text-warning-emphasis">Moderate Spend</span>
+  <span class="badge bg-danger-subtle text-danger">High Spend</span>
+</div>
+
+<div class="sw-card p-3 mb-4">
+  <div class="table-responsive">
+    <table class="table table-bordered mb-0 text-center" style="table-layout: fixed;">
+      <thead>
+        <tr><th>Sun</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th><th>Sat</th></tr>
+      </thead>
+      <tbody>
+        {% for week in weeks %}
+        <tr>
+          {% for cell in week %}
+          {% if cell %}
+          {% set bg_cls = 'bg-danger bg-opacity-10' if cell.intensity == 'high' else ('bg-warning bg-opacity-10' if cell.intensity == 'medium' else ('bg-success bg-opacity-10' if cell.intensity == 'low' else '')) %}
+          <td class="p-2 align-top text-start {{ bg_cls }}" style="height: 98px; cursor: pointer;" onclick="loadDayDetails('{{ cell.iso }}')">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="fw-bold small {{ 'badge bg-primary' if cell.is_today }}">{{ cell.day }}</span>
+              {% if cell.count %}<small class="sw-muted" style="font-size: 0.7rem;">{{ cell.count }} tx</small>{% endif %}
+            </div>
+            {% if cell.income > 0 %}
+            <div class="text-success sw-num" style="font-size: 0.72rem;">+{{ cell.income|inr }}</div>
+            {% endif %}
+            {% if cell.expense > 0 %}
+            <div class="text-danger sw-num" style="font-size: 0.72rem;">-{{ cell.expense|inr }}</div>
+            {% endif %}
+            {% if cell.count > 0 %}
+            <div class="fw-semibold sw-num {{ 'text-success' if cell.net >= 0 else 'text-danger' }}" style="font-size: 0.7rem;">Net: {{ cell.net|inr }}</div>
+            {% endif %}
+          </td>
+          {% else %}
+          <td class="bg-body-tertiary"></td>
+          {% endif %}
+          {% endfor %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Selected Date Transactions -->
+<div class="sw-card p-4" id="dayDetailCard">
+  <h6 class="fw-bold mb-2" id="dayDetailHeading">Click any date on the calendar to inspect its transactions</h6>
+  <div id="dayDetailBody" class="small sw-muted">No date selected.</div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function loadDayDetails(isoDate) {
+  const heading = document.getElementById("dayDetailHeading");
+  const body = document.getElementById("dayDetailBody");
+  heading.textContent = `Transactions on ${isoDate}`;
+  body.innerHTML = "Loading...";
+
+  const resp = await fetch(`/calendar/api/day/${isoDate}`);
+  const data = await resp.json();
+  if (!data.transactions || !data.transactions.length) {
+    body.innerHTML = `<span class="sw-muted">No transactions recorded on ${isoDate}.</span>`;
+    return;
+  }
+  const rows = data.transactions.map((t) => `
+    <tr>
+      <td class="fw-semibold">${t.title}</td>
+      <td>${t.category}</td>
+      <td>${t.payment_method}</td>
+      <td class="text-end fw-bold ${t.type === 'income' ? 'text-success' : 'text-danger'}">
+        ${t.type === 'income' ? '+' : '-'}${SpendWise.formatINR(t.amount)}
+      </td>
+    </tr>
+  `).join("");
+  body.innerHTML = `<table class="table table-sm mb-0"><thead><tr><th>Title</th><th>Category</th><th>Method</th><th class="text-end">Amount</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+</script>
+{% endblock %}

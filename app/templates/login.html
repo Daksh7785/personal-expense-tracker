@@ -1,0 +1,158 @@
+{% extends "base.html" %}
+{% block title %}Sign In – SpendWise{% endblock %}
+{% block auth_content %}
+{% set has_err = form.errors or (get_flashed_messages(category_filter=['danger'])|length > 0) %}
+<div class="sw-auth-split">
+  <!-- Animated Showcase Panel -->
+  <section class="sw-auth-hero">
+    <div class="sw-orb sw-orb-1"></div>
+    <div class="sw-orb sw-orb-2"></div>
+    <div class="sw-orb sw-orb-3"></div>
+
+    <div class="position-relative" style="z-index: 2;">
+      <div class="d-flex align-items-center gap-3 mb-5">
+        <img src="{{ url_for('static', filename='images/spendwise-logo.svg') }}" width="48" height="48" alt="SpendWise">
+        <div>
+          <div class="fs-4 fw-bold lh-1">SpendWise</div>
+          <small class="text-info opacity-75">Personal Finance OS</small>
+        </div>
+      </div>
+
+      <span class="sw-hero-chip mb-3">
+        <span class="sw-hero-pulse"></span> Multi-User · MySQL 8 Isolated Ledgers
+      </span>
+      <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em;">
+        Master every rupee with clarity and precision.
+      </h1>
+      <p class="text-light opacity-75 fs-6 mb-4" style="max-width: 490px;">
+        Track wallets, automate recurring bills, spot unusual spending early, and visualize live analytics in one unified workspace.
+      </p>
+
+      <!-- Animated FinTech Showcase Card -->
+      <div class="sw-auth-glass-card sw-float-card mb-3" style="max-width: 490px;">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <div>
+            <div class="small text-info fw-semibold">Intelligent Cash Flow Engine</div>
+            <div class="fw-bold fs-6">Live Analytics · Budgets · AI Insights</div>
+          </div>
+          <span class="badge bg-success bg-opacity-25 text-success border border-success border-opacity-25">
+            <i class="fa-solid fa-shield-halved me-1"></i>Protected
+          </span>
+        </div>
+
+        <!-- Animated SVG Sparkline -->
+        <svg viewBox="0 0 360 72" class="w-100 mb-3" style="height: 68px; overflow: visible;">
+          <defs>
+            <linearGradient id="authSparkGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#38bdf8"/>
+              <stop offset="50%" stop-color="#818cf8"/>
+              <stop offset="100%" stop-color="#34d399"/>
+            </linearGradient>
+          </defs>
+          <path d="M 4 56 Q 52 52, 85 38 T 165 42 T 248 20 T 356 10"
+                fill="none" stroke="url(#authSparkGrad)" stroke-width="3.5"
+                stroke-linecap="round" class="sw-sparkline-path"/>
+          <circle cx="356" cy="10" r="4.5" fill="#34d399"/>
+        </svg>
+
+        <div class="row g-2 small">
+          <div class="col-4">
+            <div class="p-2 rounded bg-white bg-opacity-10">
+              <div class="opacity-75" style="font-size: 0.7rem;">Security</div>
+              <div class="fw-bold">5-Try Lockout</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 rounded bg-white bg-opacity-10">
+              <div class="opacity-75" style="font-size: 0.7rem;">Database</div>
+              <div class="fw-bold">31 MySQL Tables</div>
+            </div>
+          </div>
+          <div class="col-4">
+            <div class="p-2 rounded bg-white bg-opacity-10">
+              <div class="opacity-75" style="font-size: 0.7rem;">Modules</div>
+              <div class="fw-bold">19 Blueprints</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="small opacity-50 position-relative" style="z-index: 2;">
+      SpendWise · Flask · SQLAlchemy · MySQL 8
+    </div>
+  </section>
+
+  <!-- Form Panel -->
+  <section class="sw-auth-pane">
+    <div class="sw-auth-card {{ 'has-error' if has_err }}">
+      <div class="sw-auth-mobile-banner d-flex align-items-center gap-3 d-lg-none">
+        <img src="{{ url_for('static', filename='images/spendwise-logo.svg') }}" width="40" height="40" alt="SpendWise">
+        <div>
+          <div class="fw-bold lh-1">SpendWise</div>
+          <small class="opacity-75">Smart Personal Finance OS</small>
+        </div>
+      </div>
+
+      <div class="sw-auth-tabs">
+        <a href="{{ url_for('auth.login') }}" class="sw-auth-tab active">Sign In</a>
+        <a href="{{ url_for('auth.register') }}" class="sw-auth-tab">Create Account</a>
+      </div>
+
+      <h3 class="fw-bold mb-1">Welcome back</h3>
+      <p class="sw-muted small mb-4">Sign in to access your encrypted financial workspace</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} py-2 small"><i class="fa-solid fa-circle-info me-1"></i>{{ msg }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" novalidate data-guard-submit>
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          <label class="form-label fw-semibold small" for="email">{{ form.email.label.text }}</label>
+          <div class="input-group sw-input-group">
+            <span class="input-group-text"><i class="fa-regular fa-envelope"></i></span>
+            {{ form.email(class="form-control", placeholder="you@example.com", autocomplete="email") }}
+          </div>
+          {% for err in form.email.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold small" for="loginPassword">{{ form.password.label.text }}</label>
+          <div class="input-group sw-input-group">
+            <span class="input-group-text"><i class="fa-solid fa-key"></i></span>
+            {{ form.password(class="form-control", id="loginPassword", placeholder="Enter your password", autocomplete="current-password") }}
+            <button class="btn btn-outline-secondary" type="button" data-toggle-password="loginPassword" aria-label="Toggle password visibility">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+          {% for err in form.password.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <div class="form-check">
+            {{ form.remember_me(class="form-check-input", id="rememberMe") }}
+            <label class="form-check-label small sw-muted" for="rememberMe">Keep me signed in (7d)</label>
+          </div>
+          <a href="{{ url_for('auth.forgot_password') }}" class="small fw-semibold text-decoration-none">Forgot password?</a>
+        </div>
+
+        <button type="submit" class="btn btn-primary sw-btn-glow w-100">
+          <i class="fa-solid fa-right-to-bracket me-2"></i>Sign In to SpendWise
+        </button>
+      </form>
+
+      <div class="text-center mt-4 small sw-muted">
+        New to SpendWise?
+        <a href="{{ url_for('auth.register') }}" class="fw-semibold text-decoration-none">Create a free account</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

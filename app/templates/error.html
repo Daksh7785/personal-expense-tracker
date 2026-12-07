@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ code }} – SpendWise{% endblock %}
+{% block auth_content %}
+<div class="sw-auth-wrapper">
+  <div class="sw-auth-card text-center">
+    <div class="sw-empty-icon mb-3"><i class="fa-solid fa-triangle-exclamation"></i></div>
+    <h2 class="fw-bold">{{ code }}</h2>
+    <p class="sw-muted mb-4">{{ message }}</p>
+    <a href="{{ url_for('dashboard.index') if current_user.is_authenticated else url_for('auth.login') }}" class="btn btn-primary">
+      Return Home
+    </a>
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<div class="sw-card p-5 text-center mx-auto" style="max-width: 480px;">
+  <div class="sw-empty-icon mb-3"><i class="fa-solid fa-triangle-exclamation"></i></div>
+  <h2 class="fw-bold">{{ code }}</h2>
+  <p class="sw-muted mb-4">{{ message }}</p>
+  <a href="{{ url_for('dashboard.index') }}" class="btn btn-primary">Back to Dashboard</a>
+</div>
+{% endblock %}

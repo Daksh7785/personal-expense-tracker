@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block title %}Savings & Challenges – SpendWise{% endblock %}
+{% block page_heading %}Savings Goals &amp; Challenges{% endblock %}
+{% block page_subheading %}Build milestones, complete challenges, and unlock real activity badges{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-outline-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createChallengeModal">
+  <i class="fa-solid fa-trophy me-1"></i> New Challenge
+</button>
+<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createGoalModal">
+  <i class="fa-solid fa-plus me-1"></i> New Goal
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Overall Savings Progress -->
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Total Saved</small><div class="fs-4 fw-bold sw-num text-success">{{ total_saved|inr }}</div></div></div>
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Combined Target</small><div class="fs-4 fw-bold sw-num">{{ total_target|inr }}</div></div></div>
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Overall Completion</small><div class="fs-4 fw-bold sw-num text-primary">{{ overall_pct }}%</div></div></div>
+</div>
+
+<!-- Achievement Badges -->
+<div class="sw-card p-4 mb-4">
+  <h6 class="fw-bold mb-3"><i class="fa-solid fa-award text-warning me-2"></i>Earned Achievement Badges</h6>
+  {% if badges %}
+  <div class="d-flex flex-wrap gap-2">
+    {% for b in badges %}
+    <div class="border rounded-3 px-3 py-2 d-flex align-items-center gap-2">
+      <i class="fa-solid fa-medal text-warning fs-5"></i>
+      <div>
+        <div class="fw-bold small">{{ b.badge_name }}</div>
+        <small class="sw-muted" style="font-size: 0.72rem;">{{ b.description }}</small>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="small sw-muted mb-0">Earn badges automatically by creating goals, logging challenge check-ins, staying under budget, and paying bills!</p>
+  {% endif %}
+</div>
+
+<!-- Savings Goals -->
+<h5 class="fw-bold mb-3">Savings Goals</h5>
+{% if goals %}
+<div class="row g-3 mb-5">
+  {% for goal in goals %}
+  {% set pct = goal.completion_percentage %}
+  <div class="col-md-6 col-xl-4">
+    <div class="sw-card sw-card-hover p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <span class="badge bg-primary-subtle text-primary mb-1">{{ goal.goal_category }}</span>
+          <h5 class="fw-bold mb-1">{{ goal.title }}</h5>
+          {% if goal.deadline %}
+            {% set days_left = (goal.deadline - today).days %}
+            <small class="{{ 'text-danger' if days_left < 0 and pct < 100 else 'sw-muted' }}">
+              <i class="fa-regular fa-calendar me-1"></i>Target: {{ goal.deadline|fdate }}
+              {% if pct >= 100 %}(Completed){% elif days_left < 0 %}({{ days_left * -1 }}d overdue){% else %}({{ days_left }}d left){% endif %}
+            </small>
+          {% else %}
+            <small class="sw-muted"><i class="fa-regular fa-calendar me-1"></i>No deadline set</small>
+          {% endif %}
+        </div>
+        <div class="d-flex gap-1">
+          <button type="button" class="btn btn-sm btn-outline-primary"
+                  data-bs-toggle="modal" data-bs-target="#editGoalModal"
+                  data-goal-id="{{ goal.id }}" data-goal-title="{{ goal.title }}"
+                  data-goal-cat="{{ goal.goal_category }}"
+                  data-goal-target="{{ '%.2f'|format(goal.target_float) }}"
+                  data-goal-current="{{ '%.2f'|format(goal.current_float) }}"
+                  data-goal-deadline="{{ goal.deadline.isoformat() if goal.deadline else '' }}" title="Edit goal">
+            <i class="fa-solid fa-pen-to-square"></i>
+          </button>
+          <button type="button" class="btn btn-sm btn-outline-danger"
+                  data-delete-url="{{ url_for('savings.delete_goal', gid=goal.id) }}"
+                  data-delete-message="Delete savings goal '{{ goal.title }}'?" title="Delete goal">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="my-3">
+        <div class="d-flex justify-content-between small fw-semibold mb-1">
+          <span class="sw-num">{{ goal.current_amount|inr }} saved</span>
+          <span class="sw-num">{{ pct }}%</span>
+        </div>
+        <div class="progress mb-2" style="height: 12px; border-radius: 999px;">
+          <div class="progress-bar {{ 'bg-success' if pct >= 100 else 'bg-primary' }}" style="width: {{ pct }}%"></div>
+        </div>
+        <div class="d-flex justify-content-between small sw-muted">
+          <span class="sw-num">Target: {{ goal.target_amount|inr }}</span>
+          <span class="sw-num">Remaining: {{ goal.remaining_float|inr }}</span>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('savings.contribute_goal', gid=goal.id) }}" class="mt-auto pt-2 border-top d-flex gap-2" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-sm" placeholder="Add amount..." required>
+        <button type="submit" class="btn btn-sm btn-outline-success text-nowrap"><i class="fa-solid fa-plus me-1"></i>Add</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="sw-card sw-empty mb-5">
+  <div class="sw-empty-icon"><i class="fa-solid fa-piggy-bank"></i></div>
+  <h5 class="fw-semibold">No savings goals yet</h5>
+  <p class="sw-muted small mb-3">Create a goal for an emergency fund, laptop, or vacation.</p>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createGoalModal"><i class="fa-solid fa-plus me-1"></i> Create Savings Goal</button>
+</div>
+{% endif %}
+
+<!-- Savings Challenges -->
+<h5 class="fw-bold mb-3">Savings Challenges</h5>
+{% if challenges %}
+<div class="row g-3">
+  {% for ch in challenges %}
+  {% set st = challenge_stats[ch.id] %}
+  <div class="col-md-6">
+    <div class="sw-card p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <div>
+          <span class="badge {{ 'bg-success' if ch.status == 'completed' else 'bg-primary-subtle text-primary' }} mb-1">
+            {{ ch.challenge_type|replace('_', ' ')|title }} · {{ ch.status|capitalize }}
+          </span>
+          <h5 class="fw-bold mb-0">{{ ch.title }}</h5>
+          <small class="sw-muted">{{ ch.start_date|fdate }} to {{ ch.end_date|fdate }} ({{ ch.target_days }} days)</small>
+        </div>
+        <button type="button" class="btn btn-sm btn-outline-danger"
+                data-delete-url="{{ url_for('savings.delete_challenge', cid=ch.id) }}"
+                data-delete-message="Delete challenge '{{ ch.title }}'?" title="Delete">
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
+      </div>
+
+      <div class="my-3">
+        <div class="d-flex justify-content-between small fw-semibold mb-1">
+          <span>
+            {% if ch.challenge_type == 'no_spend' %}
+              {{ st.days_logged }} / {{ ch.target_days }} no-spend days
+            {% else %}
+              {{ st.saved|inr }} / {{ ch.target_float|inr }}
+            {% endif %}
+          </span>
+          <span>{{ st.pct }}%</span>
+        </div>
+        <div class="progress" style="height: 10px; border-radius: 999px;">
+          <div class="progress-bar {{ 'bg-success' if ch.status == 'completed' else 'bg-info' }}" style="width: {{ st.pct }}%"></div>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('savings.log_challenge_progress', cid=ch.id) }}" class="mt-auto pt-2 border-top row g-2" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="progress_date" value="{{ today_iso }}">
+        <div class="col-5">
+          <input type="number" step="0.01" min="0" name="amount_saved" value="{{ '0.00' if ch.challenge_type == 'no_spend' else '' }}" class="form-control form-control-sm" placeholder="Saved ₹" required>
+        </div>
+        <div class="col-4">
+          <input type="text" name="note" class="form-control form-control-sm" placeholder="Note">
+        </div>
+        <div class="col-3">
+          <button type="submit" class="btn btn-sm btn-primary w-100">Log</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="sw-card p-4 text-center sw-muted small">
+  No active savings challenges yet. Click <strong>New Challenge</strong> above to start a 30-day, weekly, or no-spend challenge!
+</div>
+{% endif %}
+
+<!-- Create Goal Modal -->
+<div class="modal fade" id="createGoalModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('savings.create_goal') }}" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Create Savings Goal</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Goal Title</label>
+            <input type="text" name="title" maxlength="160" class="form-control" placeholder="e.g., Emergency Fund" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Goal Category</label>
+            <select name="goal_category" class="form-select">
+              {% for gc in goal_categories %}<option value="{{ gc }}">{{ gc }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small fw-semibold">Target Amount</label><input type="number" step="0.01" min="1" name="target_amount" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Initial Saved</label><input type="number" step="0.01" min="0" name="current_amount" value="0.00" class="form-control"></div>
+          </div>
+          <div class="mt-3"><label class="form-label small fw-semibold">Target Deadline (optional)</label><input type="date" name="deadline" min="{{ today_iso }}" class="form-control"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Create Goal</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Goal Modal -->
+<div class="modal fade" id="editGoalModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form id="editGoalForm" method="post" action="" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Edit Savings Goal</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label small fw-semibold">Goal Title</label><input type="text" name="title" id="editGoalTitle" maxlength="160" class="form-control" required></div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Goal Category</label>
+            <select name="goal_category" id="editGoalCat" class="form-select">
+              {% for gc in goal_categories %}<option value="{{ gc }}">{{ gc }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small fw-semibold">Target Amount</label><input type="number" step="0.01" min="1" name="target_amount" id="editGoalTarget" class="form-control" required></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Saved Amount</label><input type="number" step="0.01" min="0" name="current_amount" id="editGoalCurrent" class="form-control" required></div>
+          </div>
+          <div class="mt-3"><label class="form-label small fw-semibold">Deadline (optional)</label><input type="date" name="deadline" id="editGoalDeadline" class="form-control"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Save Changes</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Create Challenge Modal -->
+<div class="modal fade" id="createChallengeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('savings.create_challenge') }}" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold"><i class="fa-solid fa-trophy text-warning me-2"></i>Start Savings Challenge</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label small fw-semibold">Challenge Title</label><input type="text" name="title" class="form-control" placeholder="e.g., 30-Day Save ₹5,000" required></div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold">Challenge Type</label>
+            <select name="challenge_type" class="form-select">
+              {% for k, label in challenge_types %}<option value="{{ k }}">{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="row g-3">
+            <div class="col-md-6"><label class="form-label small fw-semibold">Target Amount (₹)</label><input type="number" step="0.01" min="0" name="target_amount" value="5000" class="form-control"></div>
+            <div class="col-md-6"><label class="form-label small fw-semibold">Duration (Days)</label><input type="number" min="1" max="365" name="target_days" value="30" class="form-control"></div>
+          </div>
+          <div class="mt-3"><label class="form-label small fw-semibold">Start Date</label><input type="date" name="start_date" value="{{ today_iso }}" class="form-control" required></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Start Challenge</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  const modalEl = document.getElementById("editGoalModal");
+  if (!modalEl) return;
+  modalEl.addEventListener("show.bs.modal", (event) => {
+    const btn = event.relatedTarget;
+    if (!btn) return;
+    const gid = btn.getAttribute("data-goal-id");
+    document.getElementById("editGoalTitle").value = btn.getAttribute("data-goal-title");
+    document.getElementById("editGoalCat").value = btn.getAttribute("data-goal-cat");
+    document.getElementById("editGoalTarget").value = btn.getAttribute("data-goal-target");
+    document.getElementById("editGoalCurrent").value = btn.getAttribute("data-goal-current");
+    document.getElementById("editGoalDeadline").value = btn.getAttribute("data-goal-deadline");
+    document.getElementById("editGoalForm").action = `/savings/${gid}/edit`;
+  });
+});
+</script>
+{% endblock %}

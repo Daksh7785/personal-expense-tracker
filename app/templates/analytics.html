@@ -1,0 +1,316 @@
+{% extends "base.html" %}
+{% block title %}Financial Analytics – SpendWise{% endblock %}
+{% block page_heading %}Financial Analytics &amp; Insights{% endblock %}
+{% block page_subheading %}8 interactive Chart.js reports powered live by MySQL{% endblock %}
+
+{% block topbar_actions %}
+<a id="analyticsExportBtn" href="{{ url_for('reports.index') }}" class="btn btn-outline-success btn-sm">
+  <i class="fa-solid fa-file-pdf me-1"></i> PDF / Excel Reports
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Filter Controls -->
+<div class="sw-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1">Time Range</label>
+      <select id="analyticsRange" class="form-select form-select-sm">
+        <option value="today">Today</option>
+        <option value="this_week">This Week</option>
+        <option value="current_month">Current Month</option>
+        <option value="prev_month">Previous Month</option>
+        <option value="last_3_months">Last 3 Months</option>
+        <option value="last_6_months" selected>Last 6 Months</option>
+        <option value="current_year">Current Year</option>
+        <option value="custom">Custom Date Range</option>
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1">Category Filter</label>
+      <select id="analyticsCategory" class="form-select form-select-sm">
+        <option value="">All Categories</option>
+        {% for c in categories %}
+        <option value="{{ c.id }}">{{ c.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2 custom-range-field d-none">
+      <label class="form-label small fw-semibold mb-1">Start Date</label>
+      <input type="date" id="analyticsStart" value="{{ default_start }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-2 custom-range-field d-none">
+      <label class="form-label small fw-semibold mb-1">End Date</label>
+      <input type="date" id="analyticsEnd" value="{{ default_end }}" class="form-control form-control-sm">
+    </div>
+    <div class="col-md-auto">
+      <button id="analyticsApplyBtn" class="btn btn-primary btn-sm" type="button">
+        <i class="fa-solid fa-rotate me-1"></i> Refresh
+      </button>
+    </div>
+    <div class="col-md text-md-end">
+      <span id="analyticsPeriodBadge" class="badge bg-primary-subtle text-primary fs-6 fw-semibold px-3 py-2">Loading...</span>
+    </div>
+  </div>
+</div>
+
+<!-- Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3">
+      <small class="sw-muted fw-semibold">Period Income</small>
+      <div id="sumIncome" class="fs-4 fw-bold sw-num text-success">₹0.00</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3">
+      <small class="sw-muted fw-semibold">Period Expenses</small>
+      <div id="sumExpense" class="fs-4 fw-bold sw-num text-danger">₹0.00</div>
+      <small id="sumExpChange" class="sw-muted"></small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3">
+      <small class="sw-muted fw-semibold">Net Savings</small>
+      <div id="sumSavings" class="fs-4 fw-bold sw-num">₹0.00</div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3">
+      <small class="sw-muted fw-semibold">Savings Rate / Entries</small>
+      <div id="sumRate" class="fs-4 fw-bold sw-num">0%</div>
+    </div>
+  </div>
+</div>
+
+<!-- 8 Charts Grid -->
+<div class="row g-4 position-relative">
+  <div id="analyticsLoader" class="sw-loading-overlay">
+    <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Loading...</span></div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">1. Monthly Income vs Expense</h6>
+      <small class="sw-muted d-block mb-3">Bar chart comparison across selected range</small>
+      <div class="sw-chart-wrap"><canvas id="chartIncomeExpense"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">2. Category-wise Spending</h6>
+      <small class="sw-muted d-block mb-3">Expense share by category</small>
+      <div class="sw-chart-wrap"><canvas id="chartCategoryDoughnut"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">3. Monthly Spending Trend</h6>
+      <small class="sw-muted d-block mb-3">Line chart trajectory</small>
+      <div class="sw-chart-wrap"><canvas id="chartSpendingTrend"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">4. Wallet Balance Distribution</h6>
+      <small class="sw-muted d-block mb-3">Current balance across your wallets</small>
+      <div class="sw-chart-wrap"><canvas id="chartWallets"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">5. Savings Growth</h6>
+      <small class="sw-muted d-block mb-3">Monthly net savings &amp; cumulative growth</small>
+      <div class="sw-chart-wrap"><canvas id="chartSavingsGrowth"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">6. Budget Performance</h6>
+      <small class="sw-muted d-block mb-3" id="budgetChartSubtitle">Planned vs Actual</small>
+      <div class="sw-chart-wrap"><canvas id="chartBudgetUtil"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">7. Daily Expense Distribution</h6>
+      <small class="sw-muted d-block mb-3">Day-by-day spending intensity</small>
+      <div class="sw-chart-wrap"><canvas id="chartDailyDist"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-1">8. Yearly Financial Overview (YoY)</h6>
+      <small class="sw-muted d-block mb-3">Current year vs previous year expenses</small>
+      <div class="sw-chart-wrap"><canvas id="chartYearlyOverview"></canvas></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  const apiUrl = "{{ url_for('analytics.analytics_data') }}";
+  const rangeEl = document.getElementById("analyticsRange");
+  const catEl = document.getElementById("analyticsCategory");
+  const startEl = document.getElementById("analyticsStart");
+  const endEl = document.getElementById("analyticsEnd");
+  const applyBtn = document.getElementById("analyticsApplyBtn");
+  const loaderEl = document.getElementById("analyticsLoader");
+  const badgeEl = document.getElementById("analyticsPeriodBadge");
+
+  let lastPayload = null;
+  const charts = {};
+
+  function destroyChart(key) {
+    if (charts[key]) { charts[key].destroy(); charts[key] = null; }
+  }
+
+  function renderCharts(data) {
+    lastPayload = data;
+    const c = SpendWise.chartColors();
+    const palette = ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"];
+
+    destroyChart("incExp");
+    charts.incExp = new Chart(document.getElementById("chartIncomeExpense"), {
+      type: "bar",
+      data: {
+        labels: data.monthly.labels,
+        datasets: [
+          { label: "Income", data: data.monthly.income, backgroundColor: "#10b981", borderRadius: 6 },
+          { label: "Expenses", data: data.monthly.expense, backgroundColor: "#ef4444", borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid }, beginAtZero: true } } }
+    });
+
+    destroyChart("cat");
+    charts.cat = new Chart(document.getElementById("chartCategoryDoughnut"), {
+      type: "doughnut",
+      data: {
+        labels: data.categories.labels.length ? data.categories.labels : ["No Expenses"],
+        datasets: [{ data: data.categories.values.length ? data.categories.values : [1], backgroundColor: data.categories.values.length ? palette : ["#94a3b8"], borderWidth: 0 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { position: "bottom", labels: { color: c.text, boxWidth: 12 } } } }
+    });
+
+    destroyChart("trend");
+    charts.trend = new Chart(document.getElementById("chartSpendingTrend"), {
+      type: "line",
+      data: {
+        labels: data.monthly.labels,
+        datasets: [{ label: "Expenses", data: data.monthly.expense, borderColor: "#ef4444", backgroundColor: "rgba(239,68,68,0.14)", fill: true, tension: 0.35 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid }, beginAtZero: true } } }
+    });
+
+    destroyChart("wallets");
+    charts.wallets = new Chart(document.getElementById("chartWallets"), {
+      type: "bar",
+      data: {
+        labels: data.wallets.labels.length ? data.wallets.labels : ["No Wallets"],
+        datasets: [{ label: "Balance", data: data.wallets.values.length ? data.wallets.values : [0], backgroundColor: "#0ea5e9", borderRadius: 6 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid } } } }
+    });
+
+    destroyChart("savings");
+    charts.savings = new Chart(document.getElementById("chartSavingsGrowth"), {
+      type: "line",
+      data: {
+        labels: data.monthly.labels,
+        datasets: [
+          { label: "Cumulative Savings", data: data.monthly.cumulative_savings, borderColor: "#10b981", backgroundColor: "rgba(16,185,129,0.15)", fill: true, tension: 0.3 },
+          { label: "Monthly Net", data: data.monthly.savings, borderColor: "#4f46e5", tension: 0.3 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid } } } }
+    });
+
+    destroyChart("budget");
+    document.getElementById("budgetChartSubtitle").textContent = `Budget utilization for ${data.budgets.period_label}`;
+    charts.budget = new Chart(document.getElementById("chartBudgetUtil"), {
+      type: "bar",
+      data: {
+        labels: data.budgets.labels.length ? data.budgets.labels : ["No Budgets"],
+        datasets: [
+          { label: "Planned", data: data.budgets.limits.length ? data.budgets.limits : [0], backgroundColor: "rgba(79,70,229,0.35)", borderRadius: 6 },
+          { label: "Actual", data: data.budgets.spent.length ? data.budgets.spent : [0], backgroundColor: "#4f46e5", borderRadius: 6 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid }, beginAtZero: true } } }
+    });
+
+    destroyChart("daily");
+    charts.daily = new Chart(document.getElementById("chartDailyDist"), {
+      type: "bar",
+      data: {
+        labels: data.daily.labels.length ? data.daily.labels : ["No Data"],
+        datasets: [{ label: "Daily Expense", data: data.daily.values.length ? data.daily.values : [0], backgroundColor: "#f59e0b", borderRadius: 4 }]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid }, beginAtZero: true } } }
+    });
+
+    destroyChart("yoy");
+    charts.yoy = new Chart(document.getElementById("chartYearlyOverview"), {
+      type: "line",
+      data: {
+        labels: data.yearly_overview.labels,
+        datasets: [
+          { label: String(data.yearly_overview.current_year), data: data.yearly_overview.current_values, borderColor: "#4f46e5", tension: 0.35 },
+          { label: String(data.yearly_overview.previous_year), data: data.yearly_overview.previous_values, borderColor: "#94a3b8", borderDash: [5, 5], tension: 0.35 }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: c.text } } }, scales: { x: { ticks: { color: c.text }, grid: { display: false } }, y: { ticks: { color: c.text }, grid: { color: c.grid }, beginAtZero: true } } }
+    });
+  }
+
+  async function loadAnalytics() {
+    loaderEl.classList.add("active");
+    const params = new URLSearchParams({ range: rangeEl.value });
+    if (catEl.value) params.set("category_id", catEl.value);
+    if (rangeEl.value === "custom") {
+      params.set("start_date", startEl.value);
+      params.set("end_date", endEl.value);
+    }
+
+    try {
+      const resp = await fetch(`${apiUrl}?${params.toString()}`);
+      const data = await resp.json();
+
+      document.getElementById("sumIncome").textContent = SpendWise.formatINR(data.summary.income);
+      document.getElementById("sumExpense").textContent = SpendWise.formatINR(data.summary.expense);
+      const chg = data.summary.expense_change_pct;
+      document.getElementById("sumExpChange").textContent =
+        data.summary.prev_expense > 0 ? `${chg >= 0 ? "+" : ""}${chg}% vs prior period` : "No prior period data";
+      const savEl = document.getElementById("sumSavings");
+      savEl.textContent = SpendWise.formatINR(data.summary.savings);
+      savEl.className = `fs-4 fw-bold sw-num ${data.summary.savings >= 0 ? "text-success" : "text-danger"}`;
+      document.getElementById("sumRate").textContent = `${data.summary.savings_rate}% (${data.summary.transaction_count})`;
+      badgeEl.textContent = data.summary.period_label;
+      renderCharts(data);
+    } finally {
+      loaderEl.classList.remove("active");
+    }
+  }
+
+  rangeEl.addEventListener("change", () => {
+    const isCustom = rangeEl.value === "custom";
+    document.querySelectorAll(".custom-range-field").forEach((el) => el.classList.toggle("d-none", !isCustom));
+    if (!isCustom) loadAnalytics();
+  });
+  catEl.addEventListener("change", loadAnalytics);
+  applyBtn.addEventListener("click", loadAnalytics);
+  window.addEventListener("spendwise:themechange", () => { if (lastPayload) renderCharts(lastPayload); });
+  loadAnalytics();
+})();
+</script>
+{% endblock %}

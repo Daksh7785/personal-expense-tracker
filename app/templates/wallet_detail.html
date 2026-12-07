@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ wallet.name }} – SpendWise{% endblock %}
+{% block page_heading %}{{ wallet.name }}{% endblock %}
+{% block page_subheading %}{{ wallet.wallet_type }} · Activity Timeline{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('wallets.index') }}" class="btn btn-outline-secondary btn-sm">Back to Wallets</a>
+{% endblock %}
+
+{% block content %}
+<div class="sw-card p-4 mb-4">
+  <small class="sw-muted fw-semibold">{{ 'Current Outstanding Due' if wallet.is_credit_card else 'Current Balance' }}</small>
+  <div class="fs-2 fw-bold sw-num {{ 'text-danger' if wallet.is_credit_card else 'text-success' }}">{{ wallet.balance|inr(wallet.currency) }}</div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="sw-card p-4">
+      <h6 class="fw-bold mb-3">Wallet Transactions</h6>
+      {% if transactions %}
+      <table class="table table-hover align-middle mb-0">
+        <thead><tr><th>Date</th><th>Title</th><th>Category</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for t in transactions %}
+          <tr>
+            <td class="small">{{ t.transaction_date|fdate }}</td>
+            <td class="fw-semibold">{{ t.title }}</td>
+            <td>{{ t.category.name }}</td>
+            <td class="text-end sw-num fw-bold {{ 'text-success' if t.transaction_type == 'income' else 'text-danger' }}">
+              {{ '+' if t.transaction_type == 'income' else '-' }}{{ t.amount|inr }}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="small sw-muted mb-0">No transactions recorded for this wallet yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="sw-card p-4">
+      <h6 class="fw-bold mb-3">Wallet Transfers</h6>
+      {% if transfers %}
+      <div class="d-grid gap-2 small">
+        {% for tr in transfers %}
+        <div class="p-2 border rounded d-flex justify-content-between">
+          <div>
+            <strong>{{ tr.from_wallet.name }} → {{ tr.to_wallet.name }}</strong>
+            <div class="sw-muted">{{ tr.transfer_date|fdate }} · {{ tr.note or 'Transfer' }}</div>
+          </div>
+          <span class="fw-bold sw-num">{{ tr.amount|inr }}</span>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small sw-muted mb-0">No transfers involving this wallet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

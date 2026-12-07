@@ -1,0 +1,579 @@
+{% extends "base.html" %}
+{% block title %}Dashboard – SpendWise{% endblock %}
+{% block page_heading %}Financial Dashboard{% endblock %}
+{% block page_subheading %}Overview for {{ selected_month_label }}{% endblock %}
+
+{% block topbar_actions %}
+<form method="get" action="{{ url_for('dashboard.index') }}" class="d-flex align-items-center gap-2">
+  <select name="range" class="form-select form-select-sm" onchange="if(this.value!=='custom'){this.form.submit()}else{document.getElementById('dashCustomDates').classList.remove('d-none')}" aria-label="Date Filter">
+    <option value="today" {{ 'selected' if active_range == 'today' }}>Today</option>
+    <option value="this_week" {{ 'selected' if active_range == 'this_week' }}>This Week</option>
+    <option value="this_month" {{ 'selected' if active_range == 'this_month' }}>This Month</option>
+    <option value="last_month" {{ 'selected' if active_range == 'last_month' }}>Last Month</option>
+    <option value="last_3_months" {{ 'selected' if active_range == 'last_3_months' }}>Last 3 Months</option>
+    <option value="last_6_months" {{ 'selected' if active_range == 'last_6_months' }}>Last 6 Months</option>
+    <option value="this_year" {{ 'selected' if active_range == 'this_year' }}>This Year</option>
+    <option value="custom" {{ 'selected' if active_range == 'custom' }}>Custom Range</option>
+  </select>
+  <div id="dashCustomDates" class="d-flex gap-1 {{ 'd-none' if active_range != 'custom' }}">
+    <input type="date" name="start_date" value="{{ start_date_iso }}" class="form-control form-control-sm">
+    <input type="date" name="end_date" value="{{ end_date_iso }}" class="form-control form-control-sm">
+    <button type="submit" class="btn btn-sm btn-outline-primary">Go</button>
+  </div>
+</form>
+<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#quickAddModal">
+  <i class="fa-solid fa-plus me-1"></i> Quick Add
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Personalized Welcome Hero Banner -->
+<div class="sw-welcome-banner sw-animate-in mb-4">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 position-relative" style="z-index: 1;">
+    <div>
+      <span class="badge bg-white bg-opacity-25 text-white mb-2">
+        <i class="fa-regular fa-calendar me-1"></i> {{ selected_month_label }}
+      </span>
+      <h4 class="fw-bold mb-1">Welcome back, {{ current_user.full_name }}</h4>
+      <p class="mb-0 small opacity-75">
+        Financial Health Score: <strong>{{ health.overall_score }}/100</strong> · Net Worth: <strong>{{ nw.net_worth|inr }}</strong>
+      </p>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <button class="btn btn-light btn-sm fw-semibold" data-bs-toggle="modal" data-bs-target="#quickAddModal">
+        <i class="fa-solid fa-plus me-1"></i> Quick Add
+      </button>
+      <a href="{{ url_for('ai_assistant.index') }}" class="btn btn-outline-light btn-sm fw-semibold">
+        <i class="fa-solid fa-robot me-1"></i> Ask SpendWise AI
+      </a>
+      <a href="{{ url_for('reports.download_pdf') }}" class="btn btn-outline-light btn-sm fw-semibold">
+        <i class="fa-solid fa-file-pdf me-1"></i> PDF Report
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Unusual Spending Alerts Banner -->
+{% if alerts %}
+<div class="alert alert-warning d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+  <div>
+    <i class="fa-solid fa-triangle-exclamation me-2"></i>
+    <strong>{{ alerts[0].title }}:</strong> {{ alerts[0].message }}
+  </div>
+  <a href="{{ url_for('alerts.index') }}" class="btn btn-sm btn-outline-dark">View All Alerts ({{ alerts|length }})</a>
+</div>
+{% endif %}
+
+<!-- Primary 4 Cash-Flow KPI Cards -->
+<div class="row g-3 mb-3 sw-animate-in">
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card sw-card-hover sw-kpi p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <span class="sw-muted small fw-semibold">Total Balance</span>
+          <div class="sw-kpi-value sw-num">{{ total_balance|inr }}</div>
+          <small class="sw-muted">All-time net cash flow</small>
+        </div>
+        <div class="sw-kpi-icon" style="background: rgba(79,70,229,0.12); color: #4f46e5;">
+          <i class="fa-solid fa-wallet"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card sw-card-hover sw-kpi sw-kpi-income p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <span class="sw-muted small fw-semibold">Total Income</span>
+          <div class="sw-kpi-value sw-num text-success">{{ month_income|inr }}</div>
+          <small class="sw-muted">{{ selected_month_label }} · All-time {{ all_income|inr }}</small>
+        </div>
+        <div class="sw-kpi-icon" style="background: rgba(16,185,129,0.14); color: #10b981;">
+          <i class="fa-solid fa-arrow-trend-up"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card sw-card-hover sw-kpi sw-kpi-expense p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <span class="sw-muted small fw-semibold">Total Expenses</span>
+          <div class="sw-kpi-value sw-num text-danger">{{ month_expense|inr }}</div>
+          <small class="sw-muted">{{ selected_month_label }} · All-time {{ all_expense|inr }}</small>
+        </div>
+        <div class="sw-kpi-icon" style="background: rgba(239,68,68,0.14); color: #ef4444;">
+          <i class="fa-solid fa-arrow-trend-down"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card sw-card-hover sw-kpi sw-kpi-savings p-3 h-100">
+      <div class="d-flex justify-content-between align-items-start">
+        <div>
+          <span class="sw-muted small fw-semibold">Monthly Savings</span>
+          <div class="sw-kpi-value sw-num {{ 'text-success' if monthly_savings >= 0 else 'text-danger' }}">{{ monthly_savings|inr }}</div>
+          <small class="sw-muted">Savings rate: {{ savings_rate }}%</small>
+        </div>
+        <div class="sw-kpi-icon" style="background: rgba(14,165,233,0.14); color: #0ea5e9;">
+          <i class="fa-solid fa-piggy-bank"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Wealth KPI Row: Total Assets, Total Liabilities, Net Worth, Financial Health Score -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3 h-100">
+      <small class="sw-muted fw-semibold">Total Assets</small>
+      <div class="fs-4 fw-bold sw-num text-success">{{ nw.total_assets|inr }}</div>
+      <small class="sw-muted">Wallets {{ nw.wallet_assets|inr }} + Assets {{ nw.manual_assets|inr }}</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3 h-100">
+      <small class="sw-muted fw-semibold">Total Liabilities</small>
+      <div class="fs-4 fw-bold sw-num text-danger">{{ nw.total_liabilities|inr }}</div>
+      <small class="sw-muted">Cards, loans &amp; debts</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <small class="sw-muted fw-semibold">Net Worth</small>
+        <a href="{{ url_for('assets.index') }}" class="small text-decoration-none">Details</a>
+      </div>
+      <div class="fs-4 fw-bold sw-num {{ 'text-primary' if nw.net_worth >= 0 else 'text-danger' }}">{{ nw.net_worth|inr }}</div>
+      <small class="sw-muted">Assets minus Liabilities</small>
+    </div>
+  </div>
+  <div class="col-sm-6 col-xl-3">
+    <div class="sw-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center">
+        <small class="sw-muted fw-semibold">Health Score</small>
+        <a href="{{ url_for('alerts.index') }}" class="small text-decoration-none">Breakdown</a>
+      </div>
+      <div class="fs-4 fw-bold sw-num text-primary">{{ health.overall_score }} / 100</div>
+      <small class="sw-muted">Educational finance indicator</small>
+    </div>
+  </div>
+</div>
+
+<!-- Wallet Balances + Budget Utilization -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <div class="sw-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-wallet text-primary me-2"></i>Wallet Balances</h6>
+        <a href="{{ url_for('wallets.index') }}" class="btn btn-sm btn-outline-primary">Manage</a>
+      </div>
+      {% if wallets %}
+        <div class="d-grid gap-2">
+          {% for w in wallets[:5] %}
+          <a href="{{ url_for('wallets.wallet_detail', wid=w.id) }}" class="d-flex justify-content-between align-items-center p-2 rounded text-decoration-none text-body border">
+            <div>
+              <div class="fw-semibold small">{{ w.name }}</div>
+              <small class="sw-muted">{{ w.wallet_type }}</small>
+            </div>
+            <div class="fw-bold sw-num {{ 'text-danger' if w.is_credit_card and w.balance_float > 0 else 'text-success' }}">
+              {% if w.is_credit_card %}Due: {% endif %}{{ w.balance|inr(w.currency) }}
+            </div>
+          </a>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="sw-muted small mb-0">No wallets configured. <a href="{{ url_for('wallets.index') }}">Add a wallet</a>.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="sw-card p-4 h-100">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h6 class="fw-bold mb-0"><i class="fa-solid fa-sliders text-primary me-2"></i>Budget Utilization ({{ selected_month_label }})</h6>
+          <small class="sw-muted">50% progress · 80% warning · 100% exceeded alerts</small>
+        </div>
+        <a href="{{ url_for('budgets.index', period=selected_month) }}" class="btn btn-sm btn-outline-primary">Manage Budgets</a>
+      </div>
+
+      {% if overall_budget %}
+        {% if overall_budget.status == 'exceeded' %}
+          <div class="alert alert-danger py-2 small mb-3"><i class="fa-solid fa-circle-exclamation me-1"></i><strong>Budget Exceeded!</strong> {{ overall_budget.percentage }}% spent ({{ overall_budget.spent|inr }} / {{ overall_budget.limit|inr }}).</div>
+        {% elif overall_budget.status == 'warning' %}
+          <div class="alert alert-warning py-2 small mb-3"><i class="fa-solid fa-triangle-exclamation me-1"></i><strong>Warning (80%+):</strong> {{ overall_budget.percentage }}% of your budget is utilized.</div>
+        {% elif overall_budget.status == 'progress' %}
+          <div class="alert alert-info py-2 small mb-3"><i class="fa-solid fa-circle-info me-1"></i><strong>Midway Notice (50%+):</strong> {{ overall_budget.percentage }}% of your budget has been spent.</div>
+        {% endif %}
+        <div class="d-flex justify-content-between small fw-semibold mb-1">
+          <span>{{ overall_budget.label }}</span>
+          <span class="sw-num">{{ overall_budget.spent|inr }} / {{ overall_budget.limit|inr }} ({{ overall_budget.percentage }}%)</span>
+        </div>
+        <div class="progress mb-2" style="height: 12px; border-radius: 999px;">
+          <div class="progress-bar {{ 'bg-danger' if overall_budget.status == 'exceeded' else ('bg-warning' if overall_budget.status == 'warning' else ('bg-info' if overall_budget.status == 'progress' else 'bg-success')) }}"
+               style="width: {{ overall_budget.bar_width }}%"></div>
+        </div>
+        <div class="d-flex justify-content-between small sw-muted">
+          <span>Remaining: {{ overall_budget.remaining|inr }}</span>
+          <span>{{ budget_items|length }} active budget rule(s)</span>
+        </div>
+      {% else %}
+        <div class="sw-empty py-3">
+          <p class="sw-muted small mb-2">No budgets configured for this month yet.</p>
+          <a href="{{ url_for('budgets.index', period=selected_month) }}" class="btn btn-sm btn-primary">Set Monthly Budget</a>
+        </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <div class="sw-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h6 class="fw-bold mb-0">Monthly Income vs Expenses</h6>
+          <small class="sw-muted">6-month cash flow comparison</small>
+        </div>
+        <a href="{{ url_for('analytics.index') }}" class="small text-decoration-none fw-semibold">Full Analytics</a>
+      </div>
+      <div class="sw-chart-wrap"><canvas id="dashBarChart"></canvas></div>
+    </div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="sw-card p-4 h-100">
+      <div class="mb-3">
+        <h6 class="fw-bold mb-0">Expenses by Category</h6>
+        <small class="sw-muted">{{ selected_month_label }} distribution</small>
+      </div>
+      {% if cat_labels %}
+      <div class="sw-chart-wrap"><canvas id="dashDoughnutChart"></canvas></div>
+      {% else %}
+      <div class="sw-empty">
+        <div class="sw-empty-icon"><i class="fa-solid fa-chart-pie"></i></div>
+        <h6 class="fw-semibold">No expenses recorded</h6>
+        <p class="sw-muted small mb-0">Add an expense to see category breakdown.</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Spending Trend, Upcoming Bills & Recurring, Recent Transactions, Smart Insights -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sw-card p-4 mb-4">
+      <div class="mb-3">
+        <h6 class="fw-bold mb-0">Monthly Spending Trend</h6>
+        <small class="sw-muted">6-month expense trajectory</small>
+      </div>
+      <div class="sw-chart-wrap" style="height: 220px;"><canvas id="dashTrendChart"></canvas></div>
+    </div>
+
+    <div class="sw-card p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-file-invoice-dollar text-primary me-2"></i>Upcoming Bills &amp; Recurring</h6>
+        <a href="{{ url_for('bills.index') }}" class="small text-decoration-none fw-semibold">Manage Bills</a>
+      </div>
+      {% if upcoming_bills or upcoming_recurring %}
+        <div class="d-grid gap-2 small">
+          {% for b in upcoming_bills %}
+          <div class="d-flex justify-content-between align-items-center p-2 border rounded">
+            <div>
+              <span class="fw-semibold">{{ b.bill_name }}</span>
+              <span class="badge {{ 'bg-danger' if b.due_date < today else 'bg-warning text-dark' }} ms-1">{{ 'Overdue' if b.due_date < today else 'Due ' + b.due_date.strftime('%d %b') }}</span>
+            </div>
+            <span class="fw-bold sw-num">{{ b.amount|inr }}</span>
+          </div>
+          {% endfor %}
+          {% for r in upcoming_recurring %}
+          <div class="d-flex justify-content-between align-items-center p-2 border rounded">
+            <div>
+              <span class="fw-semibold">{{ r.title }}</span>
+              <span class="badge bg-info-subtle text-info ms-1">Next {{ r.next_run_date.strftime('%d %b') }}</span>
+            </div>
+            <span class="fw-bold sw-num">{{ r.amount|inr }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="sw-muted small mb-0">No upcoming bills or active recurring entries.</p>
+      {% endif %}
+    </div>
+
+    <div class="sw-card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h6 class="fw-bold mb-0"><i class="fa-solid fa-lightbulb text-warning me-2"></i>Smart Insights &amp; Savings Goals</h6>
+        <a href="{{ url_for('savings.index') }}" class="small text-decoration-none fw-semibold">Goals</a>
+      </div>
+      {% for tip in health.habits[:1] + health.suggestions[:2] %}
+      <div class="small sw-muted mb-1"><i class="fa-solid fa-circle-dot text-primary me-1"></i>{{ tip }}</div>
+      {% endfor %}
+      {% if savings_goals %}
+        <hr class="my-3">
+        {% for goal in savings_goals %}
+        <div class="mb-2">
+          <div class="d-flex justify-content-between small fw-semibold mb-1">
+            <span>{{ goal.title }}</span>
+            <span class="sw-num">{{ goal.current_amount|inr }} / {{ goal.target_amount|inr }} ({{ goal.completion_percentage }}%)</span>
+          </div>
+          <div class="progress" style="height: 8px; border-radius: 999px;">
+            <div class="progress-bar bg-primary" style="width: {{ goal.completion_percentage }}%"></div>
+          </div>
+        </div>
+        {% endfor %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h6 class="fw-bold mb-0">Recent Transactions</h6>
+          <small class="sw-muted">Latest recorded entries</small>
+        </div>
+        <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-sm btn-outline-secondary">View All</a>
+      </div>
+
+      {% if recent_transactions %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>Title</th><th>Category</th><th>Date</th><th class="text-end">Amount</th></tr>
+          </thead>
+          <tbody>
+            {% for tx in recent_transactions %}
+            <tr>
+              <td>
+                <div class="fw-semibold">{{ tx.title }}</div>
+                <small class="sw-muted">{{ tx.wallet.name if tx.wallet else tx.payment_method }}</small>
+              </td>
+              <td><span class="badge bg-secondary-subtle text-body">{{ tx.category.name }}</span></td>
+              <td class="small sw-muted">{{ tx.transaction_date|fdate }}</td>
+              <td class="text-end fw-bold sw-num {{ 'text-success' if tx.transaction_type == 'income' else 'text-danger' }}">
+                {{ '+' if tx.transaction_type == 'income' else '-' }}{{ tx.amount|inr }}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="sw-empty">
+        <div class="sw-empty-icon"><i class="fa-solid fa-receipt"></i></div>
+        <h6 class="fw-semibold">No transactions yet</h6>
+        <p class="sw-muted small mb-3">Start logging income and expenses to unlock live analytics.</p>
+        <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#quickAddModal">
+          <i class="fa-solid fa-plus me-1"></i> Add Transaction
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<!-- Quick Add Transaction Modal (with Wallet, Currency, Receipt & Smart Auto-Categorization) -->
+<div class="modal fade" id="quickAddModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('transactions.add_transaction') }}" enctype="multipart/form-data" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="submission_token" value="{{ submission_token() }}">
+        <input type="hidden" name="next" value="{{ url_for('dashboard.index', month=selected_month) }}">
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold"><i class="fa-solid fa-circle-plus text-primary me-2"></i>Quick Add Transaction</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Type</label>
+              <select name="transaction_type" id="quickType" class="form-select" onchange="SpendWise.filterCategorySelect('quickType', 'quickCategory')" required>
+                <option value="expense" selected>Expense</option>
+                <option value="income">Income</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Category</label>
+              <select name="category_id" id="quickCategory" class="form-select" required>
+                {% for c in categories %}
+                <option value="{{ c.id }}" data-type="{{ c.type }}">{{ c.name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Title</label>
+              <input type="text" name="title" id="quickTitle" class="form-control" maxlength="160" placeholder="e.g., Zomato Lunch, Uber Ride, Monthly Salary" required>
+              <div id="quickCatHint" class="small sw-muted mt-1"></div>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Amount</label>
+              <input type="number" step="0.01" min="0.01" name="amount" class="form-control" placeholder="0.00" required>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Currency</label>
+              <select name="currency" id="quickCurr" class="form-select">
+                {% for cur in currencies %}
+                <option value="{{ cur }}" {{ 'selected' if cur == base_currency }}>{{ cur }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small fw-semibold">Date</label>
+              <input type="date" name="transaction_date" value="{{ today_iso }}" class="form-control" required>
+            </div>
+            <div class="col-12 d-none" id="quickRateWrap">
+              <label class="form-label small fw-semibold">Exchange Rate to {{ base_currency }}</label>
+              <input type="number" step="0.000001" min="0.000001" name="exchange_rate" id="quickRate" value="1.000000" class="form-control">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Wallet</label>
+              <select name="wallet_id" class="form-select">
+                <option value="">No Wallet (Ledger Only)</option>
+                {% for w in wallets %}
+                <option value="{{ w.id }}">{{ w.name }} ({{ w.wallet_type }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small fw-semibold">Payment Method</label>
+              <select name="payment_method" class="form-select" required>
+                {% for pm in payment_methods %}
+                <option value="{{ pm }}">{{ pm }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Receipt Attachment (optional · JPG/PNG/PDF)</label>
+              <input type="file" name="receipt" accept=".jpg,.jpeg,.png,.pdf" class="form-control form-control-sm">
+            </div>
+            <div class="col-12">
+              <label class="form-label small fw-semibold">Description (optional)</label>
+              <textarea name="description" rows="2" class="form-control" placeholder="Optional notes..."></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="learn_rule" id="quickLearnRule">
+                <label class="form-check-label small sw-muted" for="quickLearnRule">Remember keyword → category rule for future transactions</label>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(() => {
+  SpendWise.filterCategorySelect("quickType", "quickCategory");
+  SpendWise.bindSmartCategorizer("quickTitle", "quickType", "quickCategory", "quickCatHint");
+  SpendWise.bindCurrencyRate("quickCurr", "quickRateWrap", "quickRate", "{{ base_currency }}");
+
+  const trendLabels = {{ trend_labels|tojson }};
+  const trendIncome = {{ trend_income|tojson }};
+  const trendExpense = {{ trend_expense|tojson }};
+  const catLabels = {{ cat_labels|tojson }};
+  const catValues = {{ cat_values|tojson }};
+
+  let barChart, doughnutChart, lineChart;
+
+  function renderDashboardCharts() {
+    const palette = SpendWise.chartColors();
+    if (barChart) barChart.destroy();
+    if (doughnutChart) doughnutChart.destroy();
+    if (lineChart) lineChart.destroy();
+
+    const barEl = document.getElementById("dashBarChart");
+    if (barEl) {
+      barChart = new Chart(barEl, {
+        type: "bar",
+        data: {
+          labels: trendLabels,
+          datasets: [
+            { label: "Income", data: trendIncome, backgroundColor: "#10b981", borderRadius: 6 },
+            { label: "Expenses", data: trendExpense, backgroundColor: "#ef4444", borderRadius: 6 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: palette.text } } },
+          scales: {
+            x: { ticks: { color: palette.text }, grid: { display: false } },
+            y: { ticks: { color: palette.text }, grid: { color: palette.grid }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    const doughEl = document.getElementById("dashDoughnutChart");
+    if (doughEl && catLabels.length) {
+      doughnutChart = new Chart(doughEl, {
+        type: "doughnut",
+        data: {
+          labels: catLabels,
+          datasets: [{
+            data: catValues,
+            backgroundColor: ["#4f46e5", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316", "#64748b"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "64%",
+          plugins: { legend: { position: "bottom", labels: { color: palette.text, boxWidth: 12 } } }
+        }
+      });
+    }
+
+    const lineEl = document.getElementById("dashTrendChart");
+    if (lineEl) {
+      lineChart = new Chart(lineEl, {
+        type: "line",
+        data: {
+          labels: trendLabels,
+          datasets: [{
+            label: "Monthly Spending",
+            data: trendExpense,
+            borderColor: "#4f46e5",
+            backgroundColor: "rgba(79, 70, 229, 0.14)",
+            fill: true,
+            tension: 0.35,
+            pointRadius: 4
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { labels: { color: palette.text } } },
+          scales: {
+            x: { ticks: { color: palette.text }, grid: { display: false } },
+            y: { ticks: { color: palette.text }, grid: { color: palette.grid }, beginAtZero: true }
+          }
+        }
+      });
+    }
+  }
+
+  renderDashboardCharts();
+  window.addEventListener("spendwise:themechange", renderDashboardCharts);
+})();
+</script>
+{% endblock %}

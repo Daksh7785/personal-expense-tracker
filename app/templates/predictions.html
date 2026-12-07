@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Expense Forecast – SpendWise{% endblock %}
+{% block page_heading %}Monthly Expense Prediction{% endblock %}
+{% block page_subheading %}Statistical spending forecast derived from your MySQL expense history{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Historical Monthly Average</small><div class="fs-3 fw-bold sw-num">{{ prediction.historical_avg|inr }}</div></div></div>
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Predicted Next Month</small><div class="fs-3 fw-bold sw-num text-primary">{{ prediction.predicted_total|inr }}</div></div></div>
+  <div class="col-md-4"><div class="sw-card p-3"><small class="sw-muted fw-semibold">Forecast Confidence</small><div class="fs-4 fw-bold">{{ prediction.confidence }}</div><small class="sw-muted">{{ prediction.months_analyzed }} month(s) analyzed</small></div></div>
+</div>
+
+<div class="alert {{ 'alert-info' if prediction.has_sufficient_data else 'alert-warning' }} mb-4">
+  <i class="fa-solid fa-circle-info me-2"></i><strong>Basis &amp; Limitations:</strong> {{ prediction.basis }}
+</div>
+
+<div class="sw-card p-4">
+  <h6 class="fw-bold mb-3">Category-wise Spending Forecast</h6>
+  {% if prediction.categories %}
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead><tr><th>Category</th><th class="text-end">Historical Average</th><th class="text-end">Predicted Next Month</th></tr></thead>
+      <tbody>
+        {% for c in prediction.categories %}
+        <tr>
+          <td class="fw-semibold">{{ c.category }}</td>
+          <td class="text-end sw-num">{{ c.historical_avg|inr }}</td>
+          <td class="text-end sw-num fw-bold text-primary">{{ c.predicted|inr }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="small sw-muted mb-0">Add expense transactions across multiple months to view category-level forecasts.</p>
+  {% endif %}
+</div>
+{% endblock %}

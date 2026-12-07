@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+{% block title %}{{ group.name }} – SpendWise{% endblock %}
+{% block page_heading %}{{ group.name }}{% endblock %}
+{% block page_subheading %}{{ group.description or 'Group expense splitting & settlements' }}{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('groups.index') }}" class="btn btn-outline-secondary btn-sm">All Groups</a>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4 mb-4">
+  <!-- Who Owes Whom + Members -->
+  <div class="col-lg-5">
+    <div class="sw-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-user-plus text-primary me-2"></i>Participants ({{ members|length }})</h6>
+      <form method="post" action="{{ url_for('groups.add_member', gid=group.id) }}" class="row g-2 mb-3" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-5"><input type="text" name="member_name" class="form-control form-control-sm" placeholder="Name" required></div>
+        <div class="col-4"><input type="email" name="member_email" class="form-control form-control-sm" placeholder="Email (opt)"></div>
+        <div class="col-3"><button type="submit" class="btn btn-sm btn-primary w-100">Add</button></div>
+      </form>
+      <div class="d-grid gap-2 small">
+        {% for mid, info in balances.items() %}
+        <div class="d-flex justify-content-between align-items-center p-2 border rounded">
+          <span class="fw-semibold">{{ info.member.member_name }}</span>
+          <span class="sw-num fw-bold {{ 'text-success' if info.net >= 0 else 'text-danger' }}">
+            {{ 'Gets ' if info.net >= 0 else 'Owes ' }}{{ (info.net|abs)|inr }}
+          </span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="sw-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-scale-balanced text-primary me-2"></i>Who Owes Whom</h6>
+      {% if suggestions %}
+        <div class="d-grid gap-2 small mb-3">
+          {% for s in suggestions %}
+          <div class="p-2 border rounded d-flex justify-content-between align-items-center">
+            <span><strong>{{ s.from.member_name }}</strong> owes <strong>{{ s.to.member_name }}</strong></span>
+            <span class="fw-bold sw-num text-primary">{{ s.amount|inr }}</span>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small sw-muted mb-3">All balances in this group are settled!</p>
+      {% endif %}
+
+      {% if members|length >= 2 %}
+      <h6 class="fw-bold small mb-2">Record Settlement</h6>
+      <form method="post" action="{{ url_for('groups.record_settlement', gid=group.id) }}" class="row g-2" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="settled_at" value="{{ today_iso }}">
+        <div class="col-6">
+          <select name="from_member_id" class="form-select form-select-sm">{% for m in members %}<option value="{{ m.id }}">From: {{ m.member_name }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-6">
+          <select name="to_member_id" class="form-select form-select-sm">{% for m in members %}<option value="{{ m.id }}" {{ 'selected' if loop.index == 2 }}>To: {{ m.member_name }}</option>{% endfor %}</select>
+        </div>
+        <div class="col-5"><input type="number" step="0.01" min="0.01" name="amount" class="form-control form-control-sm" placeholder="Amount ₹" required></div>
+        <div class="col-4"><input type="text" name="note" class="form-control form-control-sm" placeholder="Note"></div>
+        <div class="col-3"><button type="submit" class="btn btn-sm btn-success w-100">Settle</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Add Shared Expense + Expense & Settlement History -->
+  <div class="col-lg-7">
+    <div class="sw-card p-4 mb-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-receipt text-primary me-2"></i>Add Shared Expense</h6>
+      <form method="post" action="{{ url_for('groups.add_shared_expense', gid=group.id) }}" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2 mb-3">
+          <div class="col-md-5"><label class="form-label small fw-semibold">Title</label><input type="text" name="title" class="form-control form-control-sm" placeholder="e.g., Hotel Booking" required></div>
+          <div class="col-md-3"><label class="form-label small fw-semibold">Total Amount</label><input type="number" step="0.01" min="0.01" name="total_amount" class="form-control form-control-sm" required></div>
+          <div class="col-md-4"><label class="form-label small fw-semibold">Paid By</label><select name="paid_by_member_id" class="form-select form-select-sm">{% for m in members %}<option value="{{ m.id }}">{{ m.member_name }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="row g-2 mb-3">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold">Split Method</label>
+            <select name="split_method" id="splitMethodSel" class="form-select form-select-sm" onchange="toggleSplitInputs()">
+              <option value="equal">Equal Split</option>
+              <option value="percentage">Percentage Split (Sum = 100%)</option>
+              <option value="custom">Custom Amount Split (Sum = Total)</option>
+            </select>
+          </div>
+          <div class="col-md-6"><label class="form-label small fw-semibold">Date</label><input type="date" name="expense_date" value="{{ today_iso }}" class="form-control form-control-sm" required></div>
+        </div>
+
+        <div id="pctSplitInputs" class="d-none mb-3 p-2 border rounded">
+          <div class="small fw-semibold mb-2">Percentage per Member (%)</div>
+          <div class="row g-2">
+            {% for m in members %}
+            <div class="col-sm-6"><label class="small">{{ m.member_name }}</label><input type="number" step="0.01" min="0" name="split_pct_{{ m.id }}" class="form-control form-control-sm" placeholder="%"></div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <div id="customSplitInputs" class="d-none mb-3 p-2 border rounded">
+          <div class="small fw-semibold mb-2">Custom Amount per Member (₹)</div>
+          <div class="row g-2">
+            {% for m in members %}
+            <div class="col-sm-6"><label class="small">{{ m.member_name }}</label><input type="number" step="0.01" min="0" name="split_amt_{{ m.id }}" class="form-control form-control-sm" placeholder="₹"></div>
+            {% endfor %}
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary btn-sm">Add &amp; Split Expense</button>
+      </form>
+    </div>
+
+    <div class="sw-card p-4 mb-4">
+      <h6 class="fw-bold mb-3">Shared Expenses</h6>
+      {% if expenses %}
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Date</th><th>Title</th><th>Paid By</th><th>Method</th><th class="text-end">Total</th></tr></thead>
+        <tbody>
+          {% for e in expenses %}
+          <tr>
+            <td class="small">{{ e.expense_date|fdate }}</td>
+            <td class="fw-semibold">{{ e.title }}</td>
+            <td class="small">{{ e.paid_by.member_name }}</td>
+            <td><span class="badge bg-secondary-subtle text-body">{{ e.split_method|capitalize }}</span></td>
+            <td class="text-end sw-num fw-bold">{{ e.total_amount|inr }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="small sw-muted mb-0">No shared expenses yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="sw-card p-4">
+      <h6 class="fw-bold mb-3">Settlement History</h6>
+      {% if settlements %}
+      <table class="table table-sm align-middle mb-0">
+        <thead><tr><th>Date</th><th>From</th><th>To</th><th class="text-end">Amount</th></tr></thead>
+        <tbody>
+          {% for st in settlements %}
+          <tr>
+            <td class="small">{{ st.settled_at|fdate }}</td>
+            <td>{{ st.from_member.member_name }}</td>
+            <td>{{ st.to_member.member_name }}</td>
+            <td class="text-end sw-num fw-bold text-success">{{ st.amount|inr }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="small sw-muted mb-0">No settlements recorded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleSplitInputs() {
+  const m = document.getElementById("splitMethodSel").value;
+  document.getElementById("pctSplitInputs").classList.toggle("d-none", m !== "percentage");
+  document.getElementById("customSplitInputs").classList.toggle("d-none", m !== "custom");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}Split Expenses – SpendWise{% endblock %}
+{% block page_heading %}Expense Splitting &amp; Groups{% endblock %}
+{% block page_subheading %}Create shared expense groups, split bills, and track settlements{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createGroupModal">
+  <i class="fa-solid fa-plus me-1"></i> Create Group
+</button>
+{% endblock %}
+
+{% block content %}
+{% if groups %}
+<div class="row g-3">
+  {% for g in groups %}
+  <div class="col-md-6 col-xl-4">
+    <div class="sw-card sw-card-hover p-4 h-100 d-flex flex-column">
+      <div class="d-flex justify-content-between align-items-start mb-2">
+        <h5 class="fw-bold mb-0">{{ g.name }}</h5>
+        <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ url_for('groups.delete_group', gid=g.id) }}" data-delete-message="Delete group '{{ g.name }}'?" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+      </div>
+      <p class="small sw-muted mb-3">{{ g.description or 'Shared expense ledger' }}</p>
+      <div class="small mb-3">
+        <span class="badge bg-primary-subtle text-primary me-1">{{ g.members.count() }} member(s)</span>
+        <span class="badge bg-secondary-subtle text-body">{{ g.expenses.count() }} expense(s)</span>
+      </div>
+      <a href="{{ url_for('groups.detail', gid=g.id) }}" class="btn btn-outline-primary btn-sm mt-auto">Open Group &amp; Split</a>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="sw-card sw-empty">
+  <div class="sw-empty-icon"><i class="fa-solid fa-users"></i></div>
+  <h5 class="fw-semibold">No expense groups yet</h5>
+  <p class="sw-muted small mb-3">Create a group for trips, roommates, or team dinners to split expenses equally, by percentage, or custom amounts.</p>
+  <button class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#createGroupModal"><i class="fa-solid fa-plus me-1"></i> Create First Group</button>
+</div>
+{% endif %}
+
+<div class="modal fade" id="createGroupModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{{ url_for('groups.create_group') }}" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="modal-header"><h5 class="modal-title fw-bold">Create Expense Group</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <div class="mb-3"><label class="form-label small fw-semibold">Group Name</label><input type="text" name="name" class="form-control" placeholder="e.g., Goa Trip or Flat 402" required></div>
+          <div class="mb-2"><label class="form-label small fw-semibold">Description (optional)</label><input type="text" name="description" class="form-control"></div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button><button type="submit" class="btn btn-primary">Create Group</button></div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

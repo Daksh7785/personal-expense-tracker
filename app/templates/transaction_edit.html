@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Edit Transaction – SpendWise{% endblock %}
+{% block page_heading %}Edit Transaction{% endblock %}
+{% block page_subheading %}Update details for "{{ tx.title }}"{% endblock %}
+
+{% block content %}
+<div class="sw-card p-4 mx-auto" style="max-width: 660px;">
+  <form method="post" enctype="multipart/form-data" data-guard-submit>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="row g-3">
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Transaction Type</label>
+        <select name="transaction_type" id="editTxType" class="form-select" onchange="SpendWise.filterCategorySelect('editTxType', 'editTxCategory')" required>
+          <option value="expense" {{ 'selected' if tx.transaction_type == 'expense' }}>Expense</option>
+          <option value="income" {{ 'selected' if tx.transaction_type == 'income' }}>Income</option>
+        </select>
+      </div>
+      <div class="col-md-6">
+        <label class="form-label small fw-semibold">Category</label>
+        <select name="category_id" id="editTxCategory" class="form-select" required>
+          {% for c in categories %}
+          <option value="{{ c.id }}" data-type="{{ c.type }}" {{ 'selected' if tx.category_id == c.id }}>{{ c.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Title</label>
+        <input type="text" name="title" value="{{ tx.title }}" maxlength="160" class="form-control" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Amount</label>
+        <input type="number" step="0.01" min="0.01" name="amount" value="{{ '%.2f'|format(tx.original_amount|float if tx.original_amount else tx.amount_float) }}" class="form-control" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Currency</label>
+        <select name="currency" class="form-select">
+          {% for cur in currencies %}
+          <option value="{{ cur }}" {{ 'selected' if tx.currency == cur }}>{{ cur }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Date</label>
+        <input type="date" name="transaction_date" value="{{ tx.transaction_date.isoformat() }}" class="form-control" required>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Exchange Rate</label>
+        <input type="number" step="0.000001" min="0.000001" name="exchange_rate" value="{{ tx.exchange_rate }}" class="form-control">
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Wallet</label>
+        <select name="wallet_id" class="form-select">
+          <option value="">No Wallet</option>
+          {% for w in wallets %}
+          <option value="{{ w.id }}" {{ 'selected' if tx.wallet_id == w.id }}>{{ w.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold">Payment Method</label>
+        <select name="payment_method" class="form-select" required>
+          {% for pm in payment_methods %}
+          <option value="{{ pm }}" {{ 'selected' if tx.payment_method == pm }}>{{ pm }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Attach Additional Receipt (optional)</label>
+        <input type="file" name="receipt" accept=".jpg,.jpeg,.png,.pdf" class="form-control form-control-sm">
+      </div>
+      <div class="col-12">
+        <label class="form-label small fw-semibold">Description (optional)</label>
+        <textarea name="description" rows="3" class="form-control">{{ tx.description or '' }}</textarea>
+      </div>
+      <div class="col-12">
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" name="learn_rule" id="editLearnRule">
+          <label class="form-check-label small sw-muted" for="editLearnRule">Save corrected category rule for this keyword</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-end gap-2 mt-4">
+      <a href="{{ url_for('transactions.list_transactions') }}" class="btn btn-outline-secondary">Cancel</a>
+      <button type="submit" class="btn btn-primary">Save Changes</button>
+    </div>
+  </form>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+  SpendWise.filterCategorySelect("editTxType", "editTxCategory");
+});
+</script>
+{% endblock %}

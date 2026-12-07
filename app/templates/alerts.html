@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Alerts & Financial Health – SpendWise{% endblock %}
+{% block page_heading %}Spending Alerts &amp; Financial Health Score{% endblock %}
+{% block page_subheading %}Unusual spending detection and educational financial health indicator{% endblock %}
+
+{% block content %}
+<!-- Financial Health Score Card -->
+<div class="sw-card p-4 mb-4">
+  <div class="row g-4 align-items-center">
+    <div class="col-md-4 text-center border-end">
+      <small class="sw-muted fw-semibold text-uppercase">Financial Health Score</small>
+      <div class="display-3 fw-bold sw-num {{ 'text-success' if health.overall_score >= 70 else ('text-warning' if health.overall_score >= 45 else 'text-danger') }}">
+        {{ health.overall_score }}<span class="fs-4 sw-muted">/100</span>
+      </div>
+      <small class="sw-muted d-block mt-1">{{ health.disclaimer }}</small>
+    </div>
+    <div class="col-md-8">
+      <div class="row g-2 mb-3">
+        {% for label, score in [('Savings Ratio', health.savings_score), ('Budget Adherence', health.budget_score), ('Spending Consistency', health.consistency_score), ('Debt Burden', health.debt_score), ('Emergency Savings', health.emergency_score)] %}
+        <div class="col-sm-6">
+          <div class="d-flex justify-content-between small fw-semibold mb-1"><span>{{ label }}</span><span>{{ score }}/20</span></div>
+          <div class="progress" style="height: 8px;"><div class="progress-bar bg-primary" style="width: {{ (score / 20 * 100)|round }}%"></div></div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="row g-2 small">
+        <div class="col-md-6">
+          <strong class="text-success">Positive Habits:</strong>
+          <ul class="mb-0 ps-3">{% for h in health.habits %}<li>{{ h }}</li>{% else %}<li>Build history to detect habits.</li>{% endfor %}</ul>
+        </div>
+        <div class="col-md-6">
+          <strong class="text-primary">Suggestions:</strong>
+          <ul class="mb-0 ps-3">{% for s in health.suggestions %}<li>{{ s }}</li>{% endfor %}</ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Unusual Spending Alerts -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-triangle-exclamation text-warning me-2"></i>Active Unusual Spending Alerts</h6>
+      {% if active_alerts %}
+      <div class="d-grid gap-3">
+        {% for a in active_alerts %}
+        <div class="alert alert-{{ a.severity }} mb-0 d-flex justify-content-between align-items-start gap-2">
+          <div>
+            <div class="fw-bold">{{ a.title }}</div>
+            <div class="small">{{ a.message }}</div>
+          </div>
+          <form method="post" action="{{ url_for('alerts.dismiss', aid=a.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button type="submit" class="btn btn-sm btn-outline-dark">Dismiss</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small sw-muted mb-0">No active unusual spending anomalies detected.</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="sw-card p-4 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold mb-0"><i class="fa-regular fa-bell text-primary me-2"></i>Notifications &amp; Alert History</h6>
+        <form method="post" action="{{ url_for('alerts.mark_notifications_read') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="btn btn-sm btn-outline-secondary">Mark Read</button>
+        </form>
+      </div>
+      {% if notifications or alert_history %}
+      <div class="d-grid gap-2 small">
+        {% for n in notifications[:8] %}
+        <div class="p-2 border rounded {{ 'bg-body-tertiary' if not n.is_read }}">
+          <div class="fw-semibold">{{ n.title }}</div>
+          <div class="sw-muted">{{ n.message }}</div>
+        </div>
+        {% endfor %}
+        {% for a in alert_history[:5] %}
+        <div class="p-2 border rounded opacity-75">
+          <div class="fw-semibold">{{ a.title }} ({{ 'Dismissed' if a.is_dismissed else 'Active' }})</div>
+          <div class="sw-muted">{{ a.message }}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="small sw-muted mb-0">No notifications or alert history yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

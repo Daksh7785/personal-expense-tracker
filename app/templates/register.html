@@ -1,0 +1,164 @@
+{% extends "base.html" %}
+{% block title %}Create Account – SpendWise{% endblock %}
+{% block auth_content %}
+{% set has_err = form.errors or (get_flashed_messages(category_filter=['danger'])|length > 0) %}
+<div class="sw-auth-split">
+  <!-- Animated Showcase Panel -->
+  <section class="sw-auth-hero">
+    <div class="sw-orb sw-orb-1"></div>
+    <div class="sw-orb sw-orb-2"></div>
+    <div class="sw-orb sw-orb-3"></div>
+
+    <div class="position-relative" style="z-index: 2;">
+      <div class="d-flex align-items-center gap-3 mb-5">
+        <img src="{{ url_for('static', filename='images/spendwise-logo.svg') }}" width="48" height="48" alt="SpendWise">
+        <div>
+          <div class="fs-4 fw-bold lh-1">SpendWise</div>
+          <small class="text-info opacity-75">Personal Finance OS</small>
+        </div>
+      </div>
+
+      <span class="sw-hero-chip mb-3">
+        <span class="sw-hero-pulse"></span> Ready in Seconds · Private Per-User Ledger
+      </span>
+      <h1 class="display-6 fw-bold mb-3" style="letter-spacing: -0.025em;">
+        Your personal finance command center, secured from day one.
+      </h1>
+      <p class="text-light opacity-75 fs-6 mb-4" style="max-width: 490px;">
+        Every new account is provisioned automatically with 22 income &amp; expense categories, a Cash wallet, and multi-layer session protection.
+      </p>
+
+      <div class="sw-auth-glass-card sw-float-card" style="max-width: 490px;">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+          <span class="small fw-semibold text-info">Enterprise-Grade Security Included</span>
+          <i class="fa-solid fa-user-shield text-info"></i>
+        </div>
+        <div class="d-flex align-items-end gap-2 mb-3" style="height: 44px;">
+          <div class="bg-info bg-opacity-50 rounded-top sw-mini-bar" style="width: 16%; height: 45%; animation-delay: 0.05s;"></div>
+          <div class="bg-info bg-opacity-75 rounded-top sw-mini-bar" style="width: 16%; height: 65%; animation-delay: 0.15s;"></div>
+          <div class="bg-primary bg-opacity-75 rounded-top sw-mini-bar" style="width: 16%; height: 52%; animation-delay: 0.25s;"></div>
+          <div class="bg-primary rounded-top sw-mini-bar" style="width: 16%; height: 85%; animation-delay: 0.35s;"></div>
+          <div class="bg-success bg-opacity-75 rounded-top sw-mini-bar" style="width: 16%; height: 72%; animation-delay: 0.45s;"></div>
+          <div class="bg-success rounded-top sw-mini-bar" style="width: 16%; height: 100%; animation-delay: 0.55s;"></div>
+        </div>
+        <ul class="list-unstyled small mb-0 opacity-85 d-grid gap-1">
+          <li><i class="fa-solid fa-check text-success me-2"></i>Salted scrypt / PBKDF2 password hashing</li>
+          <li><i class="fa-solid fa-check text-success me-2"></i>Session versioning &amp; one-click device sign-out</li>
+          <li><i class="fa-solid fa-check text-success me-2"></i>CSRF + anti-duplicate submission protection</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="small opacity-50 position-relative" style="z-index: 2;">
+      SpendWise · Flask · SQLAlchemy · MySQL 8
+    </div>
+  </section>
+
+  <!-- Form Panel -->
+  <section class="sw-auth-pane">
+    <div class="sw-auth-card {{ 'has-error' if has_err }}">
+      <div class="sw-auth-mobile-banner d-flex align-items-center gap-3 d-lg-none">
+        <img src="{{ url_for('static', filename='images/spendwise-logo.svg') }}" width="40" height="40" alt="SpendWise">
+        <div>
+          <div class="fw-bold lh-1">SpendWise</div>
+          <small class="opacity-75">Create your private account</small>
+        </div>
+      </div>
+
+      <div class="sw-auth-tabs">
+        <a href="{{ url_for('auth.login') }}" class="sw-auth-tab">Sign In</a>
+        <a href="{{ url_for('auth.register') }}" class="sw-auth-tab active">Create Account</a>
+      </div>
+
+      <h3 class="fw-bold mb-1">Create your account</h3>
+      <p class="sw-muted small mb-4">Start managing wallets, budgets, goals, and analytics</p>
+
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for cat, msg in messages %}
+        <div class="alert alert-{{ cat }} py-2 small"><i class="fa-solid fa-circle-info me-1"></i>{{ msg }}</div>
+        {% endfor %}
+      {% endwith %}
+
+      <form method="post" novalidate data-guard-submit>
+        {{ form.hidden_tag() }}
+        <div class="mb-3">
+          <label class="form-label fw-semibold small" for="full_name">{{ form.full_name.label.text }}</label>
+          <div class="input-group sw-input-group">
+            <span class="input-group-text"><i class="fa-regular fa-user"></i></span>
+            {{ form.full_name(class="form-control", placeholder="Aarav Sharma", autocomplete="name") }}
+          </div>
+          {% for err in form.full_name.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-semibold small" for="email">{{ form.email.label.text }}</label>
+          <div class="input-group sw-input-group">
+            <span class="input-group-text"><i class="fa-regular fa-envelope"></i></span>
+            {{ form.email(class="form-control", placeholder="aarav@example.com", autocomplete="email") }}
+          </div>
+          {% for err in form.email.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+        </div>
+
+        <div class="mb-2">
+          <label class="form-label fw-semibold small" for="regPassword">{{ form.password.label.text }}</label>
+          <div class="input-group sw-input-group">
+            <span class="input-group-text"><i class="fa-solid fa-key"></i></span>
+            {{ form.password(class="form-control", id="regPassword", placeholder="Create a strong password", autocomplete="new-password", **{"data-strength-input": "regStrengthBox"}) }}
+            <button class="btn btn-outline-secondary" type="button" data-toggle-password="regPassword" aria-label="Toggle password visibility">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+          {% for err in form.password.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+        </div>
+
+        <!-- Live Animated Password Strength Meter -->
+        <div id="regStrengthBox" class="mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <small class="sw-muted" style="font-size: 0.72rem;">Password strength</small>
+            <small class="fw-semibold" data-strength-label style="font-size: 0.72rem;">Enter a strong password</small>
+          </div>
+          <div class="sw-strength-track mb-2">
+            <div class="sw-strength-fill"></div>
+          </div>
+          <div class="sw-pw-rules">
+            <div class="sw-pw-rule" data-rule="len"><i class="fa-regular fa-circle me-1"></i>8+ characters</div>
+            <div class="sw-pw-rule" data-rule="upper"><i class="fa-regular fa-circle me-1"></i>Uppercase (A-Z)</div>
+            <div class="sw-pw-rule" data-rule="lower"><i class="fa-regular fa-circle me-1"></i>Lowercase (a-z)</div>
+            <div class="sw-pw-rule" data-rule="num"><i class="fa-regular fa-circle me-1"></i>Number (0-9)</div>
+            <div class="sw-pw-rule" data-rule="sym"><i class="fa-regular fa-circle me-1"></i>Special (@#$!...)</div>
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="form-label fw-semibold small" for="regConfirmPassword">{{ form.confirm_password.label.text }}</label>
+          <div class="input-group sw-input-group">
+            <span class="input-group-text"><i class="fa-solid fa-check-double"></i></span>
+            {{ form.confirm_password(class="form-control", id="regConfirmPassword", placeholder="Re-enter your password", autocomplete="new-password") }}
+            <button class="btn btn-outline-secondary" type="button" data-toggle-password="regConfirmPassword" aria-label="Toggle confirm password visibility">
+              <i class="fa-regular fa-eye"></i>
+            </button>
+          </div>
+          {% for err in form.confirm_password.errors %}
+            <div class="text-danger small mt-1">{{ err }}</div>
+          {% endfor %}
+        </div>
+
+        <button type="submit" class="btn btn-primary sw-btn-glow w-100">
+          <i class="fa-solid fa-user-plus me-2"></i>Create SpendWise Account
+        </button>
+      </form>
+
+      <div class="text-center mt-4 small sw-muted">
+        Already have an account?
+        <a href="{{ url_for('auth.login') }}" class="fw-semibold text-decoration-none">Sign in</a>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}

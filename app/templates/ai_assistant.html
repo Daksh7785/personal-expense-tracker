@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}AI Financial Assistant – SpendWise{% endblock %}
+{% block page_heading %}SpendWise AI Assistant{% endblock %}
+{% block page_subheading %}Ask natural-language questions backed exclusively by your verified MySQL records{% endblock %}
+
+{% block topbar_actions %}
+<span class="badge {{ 'bg-success-subtle text-success' if ai_configured else 'bg-info-subtle text-info' }}">
+  {{ 'External AI + Trusted Data Engine' if ai_configured else 'Trusted Rule-Based Financial Engine' }}
+</span>
+<form method="post" action="{{ url_for('ai_assistant.clear_history') }}" class="d-inline">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <button type="submit" class="btn btn-outline-secondary btn-sm">Clear Chat</button>
+</form>
+{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="sw-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-sparkles text-primary me-2"></i>Suggested Questions</h6>
+      <div class="d-grid gap-2">
+        {% for prompt in sample_prompts %}
+        <button type="button" class="btn btn-outline-secondary btn-sm text-start" onclick="askPrompt({{ prompt|tojson }})">
+          {{ prompt }}
+        </button>
+        {% endfor %}
+      </div>
+      <div class="alert alert-light border small mt-4 mb-0">
+        <i class="fa-solid fa-shield-halved text-primary me-1"></i>
+        All numbers are calculated strictly from your authenticated MySQL records. Forecasts are statistical estimates.
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="sw-card p-4 d-flex flex-column" style="min-height: 520px;">
+      <div id="chatBox" class="flex-grow-1 overflow-auto mb-3 pe-1" style="max-height: 430px;">
+        {% if messages %}
+          {% for m in messages %}
+          <div class="mb-3 d-flex {{ 'justify-content-end' if m.role == 'user' else 'justify-content-start' }}">
+            <div class="p-3 rounded-3 {{ 'bg-primary text-white' if m.role == 'user' else 'bg-body-tertiary border' }}" style="max-width: 82%; white-space: pre-wrap;">{{ m.message }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="sw-empty py-5" id="chatEmpty">
+            <div class="sw-empty-icon"><i class="fa-solid fa-robot"></i></div>
+            <h6 class="fw-semibold">Ask anything about your finances</h6>
+            <p class="sw-muted small mb-0">Click a suggested prompt on the left or type your own question below.</p>
+          </div>
+        {% endif %}
+      </div>
+
+      <form id="aiChatForm" method="post" action="{{ url_for('ai_assistant.ask') }}" class="d-flex gap-2">
+        <input type="hidden" name="csrf_token" id="aiCsrf" value="{{ csrf_token() }}">
+        <input type="text" name="question" id="aiQuestionInput" class="form-control" placeholder="Ask about your monthly spending, budgets, bills, or savings..." required>
+        <button type="submit" class="btn btn-primary px-4" id="aiSendBtn">
+          <i class="fa-solid fa-paper-plane"></i>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const chatBox = document.getElementById("chatBox");
+const form = document.getElementById("aiChatForm");
+const input = document.getElementById("aiQuestionInput");
+
+function appendBubble(role, text) {
+  const empty = document.getElementById("chatEmpty");
+  if (empty) empty.remove();
+  const wrap = document.createElement("div");
+  wrap.className = `mb-3 d-flex ${role === "user" ? "justify-content-end" : "justify-content-start"}`;
+  const bubble = document.createElement("div");
+  bubble.className = `p-3 rounded-3 ${role === "user" ? "bg-primary text-white" : "bg-body-tertiary border"}`;
+  bubble.style.maxWidth = "82%";
+  bubble.style.whiteSpace = "pre-wrap";
+  bubble.textContent = text;
+  wrap.appendChild(bubble);
+  chatBox.appendChild(wrap);
+  chatBox.scrollTop = chatBox.scrollHeight;
+}
+
+async function sendQuestion(q) {
+  if (!q) return;
+  appendBubble("user", q);
+  input.value = "";
+  const resp = await fetch("{{ url_for('ai_assistant.ask') }}", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": document.getElementById("aiCsrf").value,
+      "X-Requested-With": "fetch"
+    },
+    body: JSON.stringify({ question: q })
+  });
+  const data = await resp.json();
+  appendBubble("assistant", data.answer || data.error || "Unable to process request.");
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  sendQuestion(input.value.trim());
+});
+
+function askPrompt(text) {
+  sendQuestion(text);
+}
+</script>
+{% endblock %}

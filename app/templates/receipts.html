@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}Receipts – SpendWise{% endblock %}
+{% block page_heading %}Receipt Vault{% endblock %}
+{% block page_subheading %}Securely upload, preview, download, and link receipts (JPG, PNG, PDF · max 5 MB){% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-4">
+    <div class="sw-card p-4">
+      <h6 class="fw-bold mb-3"><i class="fa-solid fa-cloud-arrow-up text-primary me-2"></i>Upload Receipt</h6>
+      <form method="post" action="{{ url_for('receipts.upload') }}" enctype="multipart/form-data" data-guard-submit>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Link to Transaction (optional)</label>
+          <select name="transaction_id" class="form-select">
+            <option value="">Standalone Receipt</option>
+            {% for t in transactions %}
+            <option value="{{ t.id }}">{{ t.transaction_date|fdate }} – {{ t.title }} ({{ t.amount|inr }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small fw-semibold">Receipt File (JPG / JPEG / PNG / PDF)</label>
+          <input type="file" name="receipt" accept=".jpg,.jpeg,.png,.pdf" class="form-control" required>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Upload Securely</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="col-lg-8">
+    <div class="sw-card p-4">
+      <h6 class="fw-bold mb-3">Stored Receipts</h6>
+      {% if receipts %}
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Filename</th><th>Linked Transaction</th><th>Size</th><th>Uploaded</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for r in receipts %}
+            <tr>
+              <td class="fw-semibold small">{{ r.original_filename }}</td>
+              <td class="small">{{ r.transaction.title if r.transaction else 'Standalone' }}</td>
+              <td class="small sw-muted">{{ (r.file_size / 1024)|round(1) }} KB</td>
+              <td class="small sw-muted">{{ r.uploaded_at.strftime('%d %b %Y') }}</td>
+              <td class="text-end text-nowrap">
+                <a href="{{ url_for('receipts.view_receipt', rid=r.id) }}" target="_blank" class="btn btn-sm btn-outline-info" title="Preview"><i class="fa-regular fa-eye"></i></a>
+                <a href="{{ url_for('receipts.download_receipt', rid=r.id) }}" class="btn btn-sm btn-outline-success" title="Download"><i class="fa-solid fa-download"></i></a>
+                <button type="button" class="btn btn-sm btn-outline-danger" data-delete-url="{{ url_for('receipts.delete_receipt', rid=r.id) }}" data-delete-message="Delete receipt '{{ r.original_filename }}'?" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <p class="small sw-muted mb-0">No receipts uploaded yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
