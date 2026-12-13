@@ -2,7 +2,7 @@
 
 <img src="app/static/images/spendwise-logo.svg" alt="SpendWise Logo" width="76" height="76" />
 
-# SpendWise — Smart Personal Finance Management System
+# SpendWise — personal expenses tracker
 
 **A full-stack, multi-user FinTech web platform built with Python Flask, SQLAlchemy ORM, MySQL 8, Bootstrap 5, Chart.js, and ReportLab.**
 
